@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item -ItemType Directory -Force -Path \"c:\\\\Users\\\\HP\\\\Desktop\\\\PROJET SCOLARYPAY AVEC CLAUDE\\\\n8n\")",
+      "PowerShell(python --version)",
+      "PowerShell(node --version)",
+      "PowerShell(npm --version)",
+      "PowerShell(Copy-Item \"c:\\\\Users\\\\HP\\\\Desktop\\\\PROJET SCOLARYPAY AVEC CLAUDE\\\\backend\\\\.env.example\" \"c:\\\\Users\\\\HP\\\\Desktop\\\\PROJET SCOLARYPAY AVEC CLAUDE\\\\backend\\\\.env\" -ErrorAction SilentlyContinue)",
+      "PowerShell(Start-Sleep -Seconds 8; \\(Invoke-WebRequest http://localhost:3000 -UseBasicParsing -ErrorAction SilentlyContinue\\).StatusCode)"
+    ]
+  }
+}

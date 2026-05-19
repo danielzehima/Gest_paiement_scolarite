@@ -1,0 +1,73 @@
+{
+  "name": "ScolarPay — Rappel automatique arriérés (hebdomadaire)",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Cron chaque lundi 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [240, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 8 * * 1" }]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Récupérer arriérés impayés",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [460, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SCOLARYPAY_API_URL }}/api/v1/arrieres?statut=impaye&statut=partiel"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Pour chaque arréré",
+      "type": "n8n-nodes-base.splitInBatches",
+      "position": [680, 300],
+      "parameters": { "batchSize": 10 }
+    },
+    {
+      "id": "4",
+      "name": "Envoyer rappel WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [900, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WHATSAPP_API_URL }}/sendMessage",
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "phone",   "value": "={{ $json.telephone_parent }}" },
+            { "name": "message", "value": "⚠️ Rappel ScolarPay CI\\n\\nDear parent, un solde de {{ $json.solde }} FCFA est en attente pour {{ $json.nom_eleve }}.\\n\\nPayez en ligne : {{ $env.FRONTEND_URL }}/payer\\n\\nMerci 🏫" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "Mettre à jour dernier rappel",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [1120, 300],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SCOLARYPAY_API_URL }}/api/v1/arrieres/{{ $json.id }}/rappel"
+      }
+    }
+  ],
+  "connections": {
+    "Cron chaque lundi 8h": {
+      "main": [[ { "node": "Récupérer arriérés impayés", "type": "main", "index": 0 } ]]
+    },
+    "Récupérer arriérés impayés": {
+      "main": [[ { "node": "Pour chaque arréré", "type": "main", "index": 0 } ]]
+    },
+    "Pour chaque arréré": {
+      "main": [[ { "node": "Envoyer rappel WhatsApp", "type": "main", "index": 0 } ]]
+    },
+    "Envoyer rappel WhatsApp": {
+      "main": [[ { "node": "Mettre à jour dernier rappel", "type": "main", "index": 0 } ]]
+    }
+  }
+}

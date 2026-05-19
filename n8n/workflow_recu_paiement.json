@@ -1,0 +1,89 @@
+{
+  "name": "ScolarPay — Reçu PDF + WhatsApp après paiement",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook Paiement Confirmé",
+      "type": "n8n-nodes-base.webhook",
+      "position": [240, 300],
+      "parameters": {
+        "path": "paiement-confirme",
+        "httpMethod": "POST",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Récupérer détails transaction",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [460, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SCOLARYPAY_API_URL }}/api/v1/paiements/{{ $json.body.transaction_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.API_TOKEN }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3",
+      "name": "Générer reçu PDF",
+      "type": "n8n-nodes-base.code",
+      "position": [680, 300],
+      "parameters": {
+        "language": "javascript",
+        "jsCode": "// Ce nœud appelle le service de génération de PDF.\n// En production : appel à un endpoint FastAPI dédié /api/v1/recus/{transaction_id}\n// qui utilise ReportLab pour générer le PDF et le retourner en base64.\n\nconst txn = $input.item.json;\nreturn [{\n  json: {\n    transaction_id: txn.id,\n    reference: txn.reference_interne,\n    montant: txn.montant,\n    telephone_payeur: txn.telephone_payeur,\n    pdf_base64: 'PDF_GENERE_PAR_FASTAPI',\n    message_whatsapp: `✅ Paiement reçu !\\n\\nRéférence : ${txn.reference_interne}\\nMontant : ${Number(txn.montant).toLocaleString('fr')} FCFA\\n\\nMerci pour votre règlement. 🏫 ScolarPay CI`\n  }\n}];"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Envoyer WhatsApp (Twilio / Green API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [900, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WHATSAPP_API_URL }}/sendMessage",
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "phone",   "value": "={{ $json.telephone_payeur }}" },
+            { "name": "message", "value": "={{ $json.message_whatsapp }}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "Marquer reçu envoyé",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [900, 400],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SCOLARYPAY_API_URL }}/api/v1/paiements/{{ $json.transaction_id }}/recu-envoye",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Paiement Confirmé": {
+      "main": [[ { "node": "Récupérer détails transaction", "type": "main", "index": 0 } ]]
+    },
+    "Récupérer détails transaction": {
+      "main": [[ { "node": "Générer reçu PDF", "type": "main", "index": 0 } ]]
+    },
+    "Générer reçu PDF": {
+      "main": [[
+        { "node": "Envoyer WhatsApp (Twilio / Green API)", "type": "main", "index": 0 },
+        { "node": "Marquer reçu envoyé", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
